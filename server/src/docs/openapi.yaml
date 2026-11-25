@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: Helpdesk API
+  description: REST API for the Support Ticket Management System.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+    description: Local development
+tags:
+  - name: Auth
+  - name: Tickets
+  - name: Comments
+  - name: Notifications
+  - name: Admin
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [USER, ADMIN] }
+        createdAt: { type: string, format: date-time }
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string, enum: [BILLING, TECHNICAL, ACCOUNT, FEATURE_REQUEST, OTHER] }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED] }
+        authorId: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/User' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Comment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        ticketId: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/User' }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [TICKET_CREATED, TICKET_UPDATED, STATUS_CHANGED, TICKET_RESOLVED, COMMENT_ADDED] }
+        message: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid JWT
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Role or ownership check failed
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Resource not found
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user (role USER)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Jane Doe }
+                email: { type: string, example: jane@example.com }
+                password: { type: string, example: Password1 }
+      responses:
+        '201': { description: User created, returns user + JWT }
+        '409': { description: Email already registered }
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: Returns user + JWT }
+        '401': { description: Invalid credentials }
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user profile
+      responses:
+        '200': { description: Current user }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/tickets:
+    get:
+      tags: [Tickets]
+      summary: List tickets (users see own, admins see all)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
+        - { name: status, in: query, schema: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED] } }
+        - { name: priority, in: query, schema: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] } }
+        - { name: category, in: query, schema: { type: string, enum: [BILLING, TECHNICAL, ACCOUNT, FEATURE_REQUEST, OTHER] } }
+        - { name: search, in: query, schema: { type: string }, description: Full-text search on title/description }
+        - { name: sortBy, in: query, schema: { type: string, enum: [createdAt, updatedAt, title, priority, status], default: createdAt } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+      responses:
+        '200':
+          description: Paginated ticket list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tickets: { type: array, items: { $ref: '#/components/schemas/Ticket' } }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+    post:
+      tags: [Tickets]
+      summary: Create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                category: { type: string, enum: [BILLING, TECHNICAL, ACCOUNT, FEATURE_REQUEST, OTHER], default: OTHER }
+                priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT], default: MEDIUM }
+      responses:
+        '201': { description: Ticket created }
+        '400': { description: Validation error }
+  /api/tickets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Tickets]
+      summary: Get ticket details incl. comments
+      responses:
+        '200': { description: Ticket with comments }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tickets]
+      summary: Update ticket (author or admin; priority is admin-only)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                category: { type: string }
+                priority: { type: string, description: Admin only }
+      responses:
+        '200': { description: Updated ticket }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Tickets]
+      summary: Delete ticket (author or admin)
+      responses:
+        '200': { description: Ticket deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/tickets/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Tickets]
+      summary: Change ticket status (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED] }
+      responses:
+        '200': { description: Status changed }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/tickets/{id}/comments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Comments]
+      summary: List comments on a ticket
+      responses:
+        '200': { description: Comments oldest-first }
+    post:
+      tags: [Comments]
+      summary: Add comment (ticket author or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string }
+      responses:
+        '201': { description: Comment created }
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: List current user's notifications
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10 } }
+      responses:
+        '200': { description: Notifications with unread count }
+  /api/notifications/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Notifications]
+      summary: Mark a notification as read
+      responses:
+        '200': { description: Marked read }
+  /api/notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      responses:
+        '200': { description: All marked read }
+  /api/admin/stats:
+    get:
+      tags: [Admin]
+      summary: Dashboard statistics (admin only)
+      responses:
+        '200': { description: Ticket counts by status/priority/category, totals, recent activity }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/activity-logs:
+    get:
+      tags: [Admin]
+      summary: Paginated activity log (admin only)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 10 } }
+      responses:
+        '200': { description: Activity log entries }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /health:
+    get:
+      tags: [Admin]
+      summary: Health check
+      security: []
+      responses:
+        '200': { description: Service is up }

@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# env & secrets
+.env
+.env.local
+.env.*.local
+
+# builds
+client/dist/
+server/dist/
+
+# local embedded postgres (dev convenience)
+server/.pg/
+server/.pgdata/
+server/.pgdata.log*
+
+# misc
+*.log
+.DS_Store
+
+# local tooling
+.commandcode/
+
+# assignment spec — not part of the submission
+Assignment.pdf
