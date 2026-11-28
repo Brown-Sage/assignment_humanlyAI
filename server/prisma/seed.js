@@ -1,5 +1,10 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+
+if (process.env.NODE_ENV === 'production') {
+  throw new Error('Demo accounts cannot be seeded in production');
+}
 
 const prisma = new PrismaClient();
 

@@ -11,8 +11,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node prisma/seed.js",
-    "test": "node --test --test-concurrency=1 tests/",
-    "test:watch": "node --test --watch tests/"
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "test:watch": "node --test --test-concurrency=1 --watch \"tests/*.test.js\""
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -32,7 +32,6 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
     "prisma": "^6.2.0",
     "supertest": "^7.0.0"
   },

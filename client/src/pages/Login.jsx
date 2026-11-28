@@ -73,9 +73,11 @@ export default function Login() {
             </Link>
           </p>
         </form>
-        <div className="mt-4 text-center text-xs text-slate-400">
-          Demo: john@example.com / User@123 · admin@helpdesk.com / Admin@123
-        </div>
+        {import.meta.env.DEV && (
+          <div className="mt-4 text-center text-xs text-slate-400">
+            Demo: john@example.com / User@123 · admin@helpdesk.com / Admin@123
+          </div>
+        )}
       </div>
     </div>
   );

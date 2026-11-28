@@ -4,8 +4,8 @@ info:
   description: REST API for the Support Ticket Management System.
   version: 1.0.0
 servers:
-  - url: http://localhost:5000
-    description: Local development
+  - url: /
+    description: Current API host
 tags:
   - name: Auth
   - name: Tickets
@@ -172,6 +172,7 @@ paths:
       summary: Get ticket details incl. comments
       responses:
         '200': { description: Ticket with comments }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Tickets]
@@ -222,6 +223,8 @@ paths:
       summary: List comments on a ticket
       responses:
         '200': { description: Comments oldest-first }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Comments]
       summary: Add comment (ticket author or admin)
@@ -236,6 +239,8 @@ paths:
                 body: { type: string }
       responses:
         '201': { description: Comment created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/notifications:
     get:
       tags: [Notifications]

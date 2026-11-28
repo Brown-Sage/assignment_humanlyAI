@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: helpdesk
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,13 +19,13 @@ services:
     build: ./server
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/helpdesk?schema=public
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-use-a-long-random-string}
+      JWT_SECRET: ${JWT_SECRET:-}
       JWT_EXPIRES_IN: 7d
       PORT: 5000
       NODE_ENV: production
       CORS_ORIGIN: http://localhost:8080
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +33,7 @@ services:
   client:
     build: ./client
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - server
 

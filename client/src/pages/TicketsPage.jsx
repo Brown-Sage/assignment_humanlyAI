@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api, getErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -26,26 +26,29 @@ export default function TicketsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = Object.fromEntries(
-        Object.entries(filters).filter(([, v]) => v !== '' && v !== null)
-      );
-      const res = await api.get('/tickets', { params });
-      setData(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [filters]);
-
   useEffect(() => {
-    const t = setTimeout(load, filters.search ? 400 : 0);
-    return () => clearTimeout(t);
-  }, [load, filters.search]);
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const params = Object.fromEntries(
+          Object.entries(filters).filter(([, v]) => v !== '' && v !== null)
+        );
+        const res = await api.get('/tickets', { params, signal: controller.signal });
+        if (!controller.signal.aborted) setData(res.data);
+      } catch (err) {
+        if (!controller.signal.aborted) setError(getErrorMessage(err));
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, filters.search ? 400 : 0);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [filters]);
 
   const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: 1 }));
 
@@ -147,7 +150,7 @@ export default function TicketsPage() {
         </div>
       )}
 
-      <Pagination pagination={data.pagination} onPage={(page) => setFilter('page', page)} />
+      <Pagination pagination={data.pagination} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
     </div>
   );
 }
